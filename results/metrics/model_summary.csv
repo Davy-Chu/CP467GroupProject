@@ -1,0 +1,3 @@
+model,file_mb,learned_values,notes
+hog_svm,59.42,6974862,19057 support vectors x 324 HOG features
+cnn,2.4,628843,3 conv blocks + 2 fully connected layers
