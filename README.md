@@ -9,10 +9,12 @@ The goal is to evaluate not only classification accuracy, but also how robust ea
 ## Approaches
 
 ### HOG + SVM
-The classical pipeline resizes and converts images to grayscale, extracts Histogram of Oriented Gradients (HOG) features, and uses a Support Vector Machine (SVM) for classification.
+The classical pipeline resizes images to 32×32, converts them to grayscale, and extracts 324-dimensional Histogram of Oriented Gradients (HOG) features (9 orientations, 8×8-pixel cells, 2×2-cell blocks, L2-Hys normalization). A StandardScaler and an RBF Support Vector Machine (SVM) classify the features. Validation accuracy selects among C = 0.1, 1, and 10; the saved model uses C = 10 and gamma = "scale".
 
 ### Convolutional Neural Network
-The deep learning pipeline uses a CNN implemented in PyTorch to automatically learn visual features and classify traffic signs.
+The deep learning pipeline uses a CNN implemented in PyTorch to automatically learn visual features and classify traffic signs. It takes 32×32 RGB images scaled to [0,1], uses three convolution/ReLU/max-pooling blocks with 32, 64, and 128 filters, then a 256-unit fully connected layer, dropout (0.5), and 43 output scores. Training uses Adam (learning rate 0.001), cross-entropy loss, batch size 64, and 10 epochs, retaining the weights with the best validation accuracy.
+
+Both models are trained on clean images only, using the same stratified 80/20 training/validation split with seed 42 (31,367 training and 7,842 validation images).
 
 ## Evaluation
 
@@ -20,17 +22,20 @@ Both models are evaluated using:
 
 - Classification accuracy
 - Macro F1-score
+- Accuracy drop relative to each model's clean baseline
 - Confusion matrices
 - Training time
 - Average inference time per image
 
-Testing is performed on both the original GTSRB test set and degraded versions containing:
+The final-evaluation notebook tests on both the original GTSRB test set and degraded versions containing:
 
-- Reduced brightness
-- Added noise
-- Motion blur
+- Reduced brightness (factor 0.5)
+- Gaussian noise (standard deviation 0.05 on [0,1])
+- Horizontal motion blur (9-pixel kernel)
 
-Additional preprocessing methods such as histogram equalization and Gaussian filtering may also be evaluated.
+Additional preprocessing experiments apply histogram equalization to reduced-brightness images and Gaussian filtering (3×3 kernel, sigma 1.0) to noisy images, without retraining. Degradations and preprocessing are generated in memory using the shared utilities.
+
+`03_final_evaluation.ipynb` provides the common official-test comparison and CPU timing method for both saved models. It measures model-only and end-to-end inference at batch size one, excluding file decoding. The committed per-model results are validation experiments; the complete combined final-test outputs have not yet been committed (see Results and Model Storage).
 
 ## Dataset
 
@@ -43,30 +48,14 @@ German Traffic Sign Recognition Benchmark (GTSRB)
 Dataset source:  
 https://www.kaggle.com/datasets/meowmeowmeowmeowmeow/gtsrb-german-traffic-sign
 
-The original/raw dataset is intentionally versioned in this repository. The group
-also maintains a Google Drive copy for Colab. Do not commit separate brightness,
-noise, blur, equalized, or filtered datasets: generate those images in memory with
-the shared utilities.
-
-**Upload status checked on November 22, 2026:** the GitHub/local copy is incomplete.
-The existing files have been preserved exactly:
-
-```text
-Dataset/raw/
-|-- Meta.csv                 # 43 class metadata rows
-|-- Meta/
-|   |-- 0.png ... 42.png     # 43 sign icons
-|   |-- .~lock.ClassesInformation.ods#
-|   `-- .~lock.ClassesInformationStrong.ods#
-`-- Test/
-    `-- 00000.png ... 06479.png  # 6,480 test images
-```
-
-Missing: `Train/` (all 39,209 training images), `Train.csv`, `Test.csv`, and
-6,150 test images (`Test/06480.png` through `Test/12629.png`, inclusive).
-`Meta.csv` describes classes; it does **not** label the training/test images.
-Finish uploading the original source files, or point Colab at a complete Drive
-copy. Do not invent labels or bypass validation to use this partial upload.
+The raw dataset is not included in the current checkout; `Dataset/raw/` is
+ignored by Git. Both model notebooks download the complete dataset using
+`kagglehub`. The setup and final-evaluation notebooks can use a complete Google
+Drive copy or a local `Dataset/raw/` folder. Do not commit separate brightness,
+noise, blur, equalized, or filtered datasets: generate those images in memory
+with the shared utilities. `Meta.csv` describes classes; it does **not** label
+the training/test images. All runs require the complete labeled dataset and
+must pass validation.
 
 The loader supports the Kaggle layout below (case-sensitive on Colab/Linux).
 Extract the download first; point at this folder, not its parent or a ZIP file.
@@ -109,41 +98,44 @@ translate other GTSRB distributions (for example, original PPM archives) automat
 
 ## Project Goal
 
-The final comparison will examine the trade-off between the higher expected accuracy and robustness of CNNs and the lower computational cost and greater simplicity of a HOG + SVM pipeline.
+The final comparison examines accuracy, robustness to image degradation, the effect of preprocessing without retraining, and the training and inference costs of the CNN and HOG + SVM pipelines.
 
 ## Repository Structure
 
 ```text
 CP467GroupProject/
-|-- Dataset/raw/                 # original GTSRB files; currently incomplete
+|-- Dataset/raw/                 # optional local dataset; ignored, not included
 |-- notebooks/
 |   |-- 00_data_setup.ipynb      # environment, validation, summary, sample grid
-|   |-- 01_hog_svm.ipynb         # HOG + SVM starter with TODO sections
-|   `-- 02_cnn.ipynb             # PyTorch starter with device check and TODOs
+|   |-- 01_hog_svm.ipynb         # HOG extraction, SVM tuning, validation, saving
+|   |-- 02_cnn.ipynb             # CNN training, validation/test experiments, saving
+|   `-- 03_final_evaluation.ipynb # saved-model test comparison, timing, figures
 |-- src/
 |   |-- __init__.py
 |   |-- config.py               # paths, seeds, image size, shared conditions
 |   |-- data_utils.py           # metadata, RGB loading, validation, shared split
 |   `-- degradations.py         # degradation and optional preprocessing helpers
 |-- results/
+|   |-- metrics/                # per-model validation metrics, configs, training logs
 |   |-- plots/
 |   |-- confusion_matrices/
-|   `-- metrics.csv             # header only until actual experiments run
-|-- models/                     # reasonably sized final model artifacts
+|   `-- metrics.csv             # earlier CNN-only results; final run replaces this
+|-- models/                     # saved hog_svm.pkl and cnn.pt
 |-- tests/test_setup.py         # utility checks using temporary test fixtures
 |-- .gitignore
 `-- requirements.txt
 ```
 
-This is project setup only. Model extraction/architecture, training, tuning,
-evaluation, and final figures remain for the model teams to implement.
+Both model pipelines are implemented and trained artifacts are committed.
+The final-evaluation notebook loads these artifacts without retraining and
+generates the combined test metrics, timing tables, and report figures.
 
 ## Getting Started in Google Colab
 
 1. Start with [00_data_setup in Colab](https://colab.research.google.com/github/Davy-Chu/CP467GroupProject/blob/main/notebooks/00_data_setup.ipynb).
 2. In the first configuration cell, keep `USE_DRIVE = True` and change
    **`DRIVE_DATA_ROOT`** to the shared dataset folder. This is the **one dataset
-   path teammates may need to change in each notebook**. The supplied
+   path teammates may need to change in this setup notebook**. The supplied
    `/content/drive/MyDrive/CP467_Traffic_Signs/data/raw` is an example only.
    If the shared folder appears under **Shared with me**, first add a shortcut
    under **My Drive** and use the shortcut's path.
@@ -161,15 +153,30 @@ evaluation, and final figures remain for the model teams to implement.
    The default checks every file path and decodes one image per class per split;
    use `check_images="all"` to decode every image for a complete corruption scan.
 6. Choose your model notebook:
+
    - [01_hog_svm in Colab](https://colab.research.google.com/github/Davy-Chu/CP467GroupProject/blob/main/notebooks/01_hog_svm.ipynb):
-     set the same Drive path, run setup/data loading, and implement the TODO sections.
+     run the setup, KaggleHub download, HOG extraction, SVM tuning, and validation
+     cells to train and save the classical model.
    - [02_cnn in Colab](https://colab.research.google.com/github/Davy-Chu/CP467GroupProject/blob/main/notebooks/02_cnn.ipynb):
-     choose **Runtime → Change runtime type → GPU**, set the same Drive path,
-     run through the device/data checks, and implement the TODO sections.
+     optionally choose **Runtime → Change runtime type → GPU**, then run the
+     setup, KaggleHub download, training, evaluation, and saving cells.
+
+   Both model notebooks install `kagglehub` in a notebook cell and currently
+   assign `DATA_ROOT` from its download, regardless of `DRIVE_DATA_ROOT`.
+   To use Drive/local files instead, replace that assignment with
+   `DATA_ROOT = get_data_root(USE_DRIVE, DRIVE_DATA_ROOT)` and set `USE_DRIVE`
+   appropriately (the HOG notebook explicitly sets it to `False`).
+7. For the common final comparison, open
+   [03_final_evaluation in Colab](https://colab.research.google.com/github/Davy-Chu/CP467GroupProject/blob/main/notebooks/03_final_evaluation.ipynb).
+   In Cell 1, set `DRIVE_DATA_ROOT` or `DATA_ROOT_OVERRIDE` to a complete dataset,
+   keep both models selected and full-count checks enabled, then run the cells
+   after finalizing the models and experiment settings. Check the printed split
+   IDs against the saved configurations. This notebook uses CPU for both models,
+   writes the combined results, and offers a ZIP download for committing them.
 
 No external API key, Kaggle key, or Google credentials file is needed for training
-with the supplied files. Drive authorization happens interactively in Colab;
-never save tokens or passwords in notebooks.
+when using a complete local/Drive dataset. Drive authorization happens
+interactively in Colab; never save tokens or passwords in notebooks.
 
 **Code already on Drive:** after mounting Drive, change to the folder containing
 `src/` and `requirements.txt` before running the project-code setup cell:
@@ -202,7 +209,9 @@ python -m pip install -r requirements.txt
 Open the notebooks using your notebook editor with this environment selected
 (install `ipykernel` if the editor requires it). They find the project root from
 the root or `notebooks/` working directory. Local runs default to
-`USE_DRIVE = False`, selecting `Dataset/raw/`. Complete the raw upload first.
+`USE_DRIVE = False`; setup and final evaluation then select `Dataset/raw/`,
+which you must populate first (or set `DATA_ROOT_OVERRIDE` for final evaluation).
+The model notebooks use KaggleHub by default as described above.
 No machine-specific absolute path is embedded in the project.
 
 ## Shared Experiment Rules
@@ -235,13 +244,23 @@ No machine-specific absolute path is embedded in the project.
   `equalize_histogram` and `gaussian_filter` are not automatic. Float histogram
   equalization uses 8-bit quantization. Record preprocessing and parameters
   for each experiment so results with/without preprocessing remain distinct.
-- GPU determinism can vary across versions/devices. Future DataLoaders must
-  seed their generators and any random workers; the starter marks this TODO.
+- GPU determinism can vary across versions/devices. The CNN training DataLoader
+  uses a generator seeded with 42 and defaults to no worker subprocesses. Seed
+  any random workers if multiprocessing is added.
 
 ## Results and Model Storage
 
-`results/metrics.csv` starts with a header only. Append measurements after real
-experiments, with one row per model/condition/preprocessing combination:
+`results/metrics/` contains the saved validation metrics and configurations for
+both models, plus the SVM hyperparameter search and CNN training history. Both
+configurations identify `evaluation_split: "validation"` and split ID
+`43b66458595c7cd9`. These metrics must not be presented as official-test results.
+
+The current `results/metrics.csv` contains four earlier CNN-only rows with split
+ID `2947e8e993860c74`; it is not the completed comparison of the saved models.
+`03_final_evaluation.ipynb` has no saved execution outputs, and its
+`final_comparison.csv`, `final_timing.csv`, and `final_evaluation_config.json`
+are not yet present. Running it replaces `results/metrics.csv` with one row per
+model/condition/preprocessing combination (12 rows with the default settings):
 
 | Column | Definition |
 | --- | --- |
@@ -250,8 +269,8 @@ experiments, with one row per model/condition/preprocessing combination:
 | `preprocessing` | `none` or the optional preprocessing name and parameters |
 | `accuracy` | Fraction correct, in [0,1] |
 | `macro_f1` | Macro F1 over labels 0–42, `zero_division=0`, in [0,1] |
-| `training_time_seconds` | Elapsed training seconds; same trained model value across test conditions |
-| `inference_time_ms` | Mean elapsed milliseconds per test image |
+| `training_time_seconds` | Saved training duration; selected SVM fit or CNN training/validation loop, repeated across test conditions |
+| `inference_time_ms` | CPU end-to-end milliseconds per clean image at batch size one; median of repeated means, reused across conditions |
 | `seed` | Shared seed, initially 42 |
 | `split_id` | Printed shared split fingerprint |
 
@@ -260,13 +279,25 @@ Use explicit labels 0–42 for both macro F1 and confusion matrices. Save plots 
 experiment notebook, record library versions, hardware, model settings,
 degradation parameters, batch size, timing boundaries, and whether preprocessing
 is included. Agree on timing boundaries and hardware across both teams; warm up
-inference and synchronize CUDA before/after GPU timing.
+inference and synchronize CUDA before/after GPU timing. The final-evaluation
+notebook uses 500 shared clean images, 20 warm-up images, three timing repeats,
+and one PyTorch CPU thread by default. Model-only timing starts with HOG features
+or tensors already prepared; end-to-end timing includes grayscale/HOG or tensor
+conversion from resized RGB. Neither includes file decoding, degradation, or
+optional preprocessing. The earlier validation timing includes file loading
+and should not be mixed with this final timing table. SVM training time excludes
+HOG extraction and the other C candidates; CNN training time includes validation
+within the epoch loop, so these are not total pipeline training costs.
 
-Reasonably sized final artifacts can be committed as `models/hog_svm.pkl` and
-`models/cnn.pt`; do not create placeholders with those extensions. Put temporary
+The final notebook also writes `results/metrics/final_comparison.csv` (including
+accuracy drop), `final_timing.csv`, `final_evaluation_config.json` (split IDs,
+settings, hardware, library versions, and model hashes), and `test_predictions.npz`.
+
+The trained artifacts are committed as `models/hog_svm.pkl` (scaler/SVM pipeline)
+and `models/cnn.pt` (PyTorch state dictionary). Put temporary
 checkpoints under `models/checkpoints/` (ignored), and keep unnecessarily large
-artifacts on Drive with their location documented. The `models/`, `Dataset/`,
-`notebooks/`, `src/`, and `results/` directories themselves remain trackable.
+artifacts on Drive with their location documented. The `models/`, `notebooks/`,
+`src/`, and `results/` directories remain trackable; `Dataset/raw/` is ignored.
 
 ## Development Workflow
 
