@@ -1,0 +1,96 @@
+{
+  "evaluation_split": "official_test",
+  "num_test_images": 12630,
+  "created_utc": "2026-12-07T02:01:05+00:00",
+  "seed": 42,
+  "split_id": "2947e8e993860c74",
+  "saved_split_ids": {
+    "hog_svm": "2947e8e993860c74",
+    "cnn": "2947e8e993860c74"
+  },
+  "experiments": [
+    [
+      "clean",
+      "none"
+    ],
+    [
+      "brightness",
+      "none"
+    ],
+    [
+      "noise",
+      "none"
+    ],
+    [
+      "motion_blur",
+      "none"
+    ],
+    [
+      "brightness",
+      "equalize"
+    ],
+    [
+      "noise",
+      "gaussian"
+    ]
+  ],
+  "degradation_parameters": {
+    "brightness": {
+      "factor": 0.5
+    },
+    "noise": {
+      "std": 0.05
+    },
+    "motion_blur": {
+      "kernel_size": 9
+    }
+  },
+  "hog_parameters": {
+    "orientations": 9,
+    "pixels_per_cell": [
+      8,
+      8
+    ],
+    "cells_per_block": [
+      2,
+      2
+    ],
+    "block_norm": "L2-Hys"
+  },
+  "model_files": {
+    "hog_svm": {
+      "file": "hog_svm.pkl",
+      "size_mb": 59.42,
+      "sha256_12": "fbaf08350363"
+    },
+    "cnn": {
+      "file": "cnn.pt",
+      "size_mb": 2.4,
+      "sha256_12": "611297473a40"
+    }
+  },
+  "training_seconds_source": "saved config / hyperparameter CSV from the training notebooks (not re-measured here)",
+  "timing": {
+    "device": "cpu",
+    "batch_size": 1,
+    "num_images": 500,
+    "warmup": 20,
+    "repeats": 3,
+    "statistic": "median of per-repeat means",
+    "torch_threads": 1
+  },
+  "hardware": {
+    "platform": "Windows-10-10.0.26300-SP0",
+    "processor": "AMD64 Family 25 Model 80 Stepping 0, AuthenticAMD",
+    "cpu_count": 16
+  },
+  "libraries": {
+    "python": "3.11.9",
+    "numpy": "2.4.6",
+    "pandas": "3.1.1",
+    "opencv": "5.1.0",
+    "scikit-image": "0.26.0",
+    "scikit-learn": "1.9.1",
+    "torch": "2.14.1+cu126"
+  }
+}

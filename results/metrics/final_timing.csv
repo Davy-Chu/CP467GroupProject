@@ -1,0 +1,5 @@
+model,measurement,ms_per_image,num_images,repeats,batch_size,device
+hog_svm,model_only,7.5575,500,3,1,cpu
+hog_svm,end_to_end,8.1952,500,3,1,cpu
+cnn,model_only,0.9675,500,3,1,cpu
+cnn,end_to_end,1.0041,500,3,1,cpu
